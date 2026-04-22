@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>廣告成本計算機</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
+    background: #f0f2f5;
+    color: #1a1a2e;
+    min-height: 100vh;
+  }
+
+  header {
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    color: white;
+    padding: 24px 32px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+  }
+  header h1 { font-size: 22px; font-weight: 700; letter-spacing: 0.5px; }
+  header p { font-size: 13px; opacity: 0.65; margin-top: 3px; }
+  .header-icon { font-size: 32px; }
+
+  .tab-bar {
+    display: flex;
+    background: #16213e;
+    padding: 0 32px;
+  }
+  .tab {
+    padding: 14px 24px;
+    font-size: 14px;
+    font-weight: 600;
+    color: rgba(255,255,255,0.5);
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .tab:hover { color: rgba(255,255,255,0.8); }
+  .tab.active {
+    color: #fff;
+    border-bottom-color: #4fc3f7;
+  }
+
+  .main { padding: 28px 32px; max-width: 1100px; margin: 0 auto; }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* LEGEND */
+  .legend {
+    display: flex;
+    gap: 24px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+  .legend-item { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #555; }
+  .legend-dot {
+    width: 14px; height: 14px; border-radius: 4px;
+  }
+  .dot-yellow { background: #fff3cd; border: 2px solid #ffc107; }
+  .dot-blue   { background: #d0eaff; border: 2px solid #4fc3f7; }
+  .dot-green  { background: #d4edda; border: 2px solid #28a745; }
+  .dot-red    { background: #fde8e8; border: 2px solid #e53935; }
+
+  /* SHARED INPUT SECTION */
+  .section {
+    background: white;
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  }
+  .section-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #1a1a2e;
+    margin-bottom: 18px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid #f0f2f5;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-title .badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 20px;
+    background: #e8f5e9;
+    color: #2e7d32;
+  }
+
+  .field-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 16px;
+  }
+
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 12px; font-weight: 600; color: #666; letter-spacing: 0.3px; }
+
+  .field input, .field select {
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 2px solid #e0e0e0;
+    font-size: 14px;
+    font-weight: 500;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    width: 100%;
+  }
+  .field input:focus, .field select:focus {
+    border-color: #4fc3f7;
+    box-shadow: 0 0 0 3px rgba(79,195,247,0.15);
+  }
+
+  /* Yellow = variable editable */
+  .field.yellow input, .field.yellow select {
+    background: #fffbea;
+    border-color: #ffc107;
+  }
+  .field.yellow input:focus, .field.yellow select:focus {
+    border-color: #ff8f00;
+    box-shadow: 0 0 0 3px rgba(255,193,7,0.2);
+  }
+
+  /* Blue = target ROA */
+  .field.blue input {
+    background: #e8f4fd;
+    border-color: #4fc3f7;
+  }
+  .field.blue input:focus {
+    border-color: #0277bd;
+    box-shadow: 0 0 0 3px rgba(79,195,247,0.2);
+  }
+
+  /* Platform cards */
+  .platform-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 16px;
+  }
+
+  .platform-card {
+    background: white;
+    border-radius: 16px;
+    padding: 22px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+    border: 2px solid #e8ecf0;
+    transition: border-color 0.2s;
+  }
+  .platform-card:hover { border-color: #4fc3f7; }
+
+  .platform-card .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  .platform-name {
+    font-size: 15px;
+    font-weight: 700;
+    color: #1a1a2e;
+  }
+  .rebate-badge {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 20px;
+    background: #e3f2fd;
+    color: #1565c0;
+  }
+
+  .result-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid #f5f5f5;
+    font-size: 13px;
+  }
+  .result-row:last-child { border-bottom: none; }
+  .result-label { color: #666; }
+  .result-value { font-weight: 600; color: #1a1a2e; }
+
+  .result-highlight {
+    background: #f8f9fa;
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-top: 14px;
+  }
+  .result-highlight .main-label { font-size: 12px; color: #888; margin-bottom: 4px; }
+  .result-highlight .main-value {
+    font-size: 24px;
+    font-weight: 800;
+    color: #1a1a2e;
+  }
+  .result-highlight.positive .main-value { color: #1b5e20; }
+  .result-highlight.negative .main-value { color: #b71c1c; }
+  .result-highlight.warning .main-value { color: #e65100; }
+
+  .profit-rate-bar {
+    margin-top: 10px;
+    background: #e0e0e0;
+    border-radius: 4px;
+    height: 6px;
+    overflow: hidden;
+  }
+  .profit-rate-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.4s ease;
+  }
+
+  /* Result table for Mode 1 */
+  .result-scenarios {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 16px;
+    margin-top: 20px;
+  }
+
+  .scenario-card {
+    background: white;
+    border-radius: 16px;
+    padding: 22px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+    border-left: 5px solid #ccc;
+  }
+  .scenario-card.breakeven { border-left-color: #fb8c00; }
+  .scenario-card.profit20  { border-left-color: #2e7d32; }
+  .scenario-card.custom    { border-left-color: #7b1fa2; }
+
+  .scenario-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #666;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .scenario-budget {
+    font-size: 28px;
+    font-weight: 800;
+    color: #1a1a2e;
+    margin-bottom: 4px;
+  }
+  .scenario-platform { font-size: 12px; color: #999; margin-bottom: 14px; }
+  .scenario-breakdown .row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    padding: 5px 0;
+    border-bottom: 1px solid #f5f5f5;
+    color: #555;
+  }
+  .scenario-breakdown .row:last-child { border-bottom: none; }
+  .scenario-breakdown .row span:last-child { font-weight: 600; color: #333; }
+
+  /* Separator */
+  .divider { height: 1px; background: #eee; margin: 24px 0; }
+
+  /* Warning box */
+  .warn-box {
+    background: #fff8e1;
+    border: 1px solid #ffe082;
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-size: 13px;
+    color: #e65100;
+    margin-top: 10px;
+    display: none;
+  }
+  .warn-box.show { display: block; }
+
+  /* Target toggle */
+  .target-group {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .target-btn {
+    padding: 8px 18px;
+    border-radius: 20px;
+    border: 2px solid #e0e0e0;
+    background: white;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    color: #666;
+    transition: all 0.2s;
+  }
+  .target-btn:hover { border-color: #4fc3f7; color: #0277bd; }
+  .target-btn.active {
+    background: #1a1a2e;
+    border-color: #1a1a2e;
+    color: white;
+  }
+
+  .custom-target-input {
+    display: none;
+    align-items: center;
+    gap: 8px;
+  }
+  .custom-target-input.show { display: flex; }
+  .custom-target-input input {
+    width: 90px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 2px solid #7b1fa2;
+    font-size: 14px;
+    font-weight: 600;
+    background: #f3e5f5;
+    outline: none;
+  }
+  .custom-target-input span { font-size: 14px; font-weight: 600; color: #555; }
+
+  .calc-btn {
+    width: 100%;
+    padding: 14px;
+    border-radius: 12px;
+    border: none;
+    background: linear-gradient(135deg, #1a1a2e, #16213e);
+    color: white;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+    margin-top: 4px;
+  }
+  .calc-btn:hover { opacity: 0.9; }
+  .calc-btn:active { transform: scale(0.98); }
+
+  .platform-row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .platform-check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 20px;
+    border: 2px solid #e0e0e0;
+    background: white;
+    transition: all 0.2s;
+    user-select: none;
+  }
+  .platform-check input[type=checkbox] { width: 14px; height: 14px; accent-color: #1a1a2e; }
+  .platform-check.checked { background: #e8f4fd; border-color: #4fc3f7; color: #0277bd; }
+
+  @media (max-width: 600px) {
+    .main { padding: 16px; }
+    header { padding: 16px; }
+    .tab { padding: 12px 14px; font-size: 13px; }
+    .scenario-budget { font-size: 22px; }
+  }
+
+  /* Tooltip for formula */
+  .formula-hint {
+    font-size: 11px;
+    color: #aaa;
+    margin-top: 4px;
+    font-style: italic;
+  }
+
+  .section-subtitle {
+    font-size: 13px;
+    color: #888;
+    margin-bottom: 16px;
+    margin-top: -10px;
+  }
+
+  /* Hidden results initial */
+  #mode1-results, #mode2-results { display: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-icon">📊</div>
+  <div>
+    <h1>廣告成本計算機</h1>
+    <p>輸入廣編成本或目標利潤，即時回推廣告預算</p>
+  </div>
+</header>
+
+<div class="tab-bar">
+  <div class="tab active" onclick="switchTab(0)">📥 情境 1｜已知廣編成本，回推預算</div>
+  <div class="tab" onclick="switchTab(1)">🎯 情境 2｜以利潤為目標，求最低預算</div>
+  <div class="tab" onclick="switchTab(2)">🔍 驗算模式｜已知預算，看利潤</div>
+</div>
+
+<div class="main">
+
+  <!-- ==================== MODE 1 ==================== -->
+  <div class="panel active" id="panel-0">
+
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot dot-yellow"></div> 可調整欄位（黃色）</div>
+      <div class="legend-item"><div class="legend-dot dot-blue"></div> ROA 目標值（藍色）</div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">⚙️ 共用設定</div>
+      <div class="field-grid">
+        <div class="field yellow">
+          <label>廣編成本（H）</label>
+          <input type="number" id="m1-editorial" value="30000" step="1000" oninput="calcMode1()">
+          <div class="formula-hint">新聞稿、內容製作等費用</div>
+        </div>
+        <div class="field yellow">
+          <label>PR 費用 / 其他激勵費用</label>
+          <input type="number" id="m1-pr" value="0" step="1000" oninput="calcMode1()">
+        </div>
+        <div class="field blue">
+          <label>ROA 目標值</label>
+          <input type="number" id="m1-roa" value="3.5" step="0.1" oninput="calcMode1()">
+          <div class="formula-hint">媒體費用 = 廣告預算 ÷ ROA</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">🎯 目標利潤率設定</div>
+      <div class="target-group">
+        <button class="target-btn active" onclick="setTarget(this, 0)">不虧損（0%）</button>
+        <button class="target-btn" onclick="setTarget(this, 0.1)">10% 利潤</button>
+        <button class="target-btn" onclick="setTarget(this, 0.2)">20% 利潤</button>
+        <button class="target-btn" onclick="setTarget(this, 'custom')">自訂...</button>
+      </div>
+      <div class="custom-target-input" id="custom-target-wrap">
+        <input type="number" id="custom-target-val" value="15" min="0" max="99" step="1" oninput="calcMode1()">
+        <span>%</span>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">🏢 選擇計算的平台</div>
+      <div class="platform-row" id="m1-platforms">
+        <!-- generated by JS -->
+      </div>
+      <button class="calc-btn" onclick="calcMode1()">立即計算</button>
+    </div>
+
+    <div id="mode1-results">
+      <div class="section-title" style="font-size:15px; font-weight:700; margin-bottom:4px; padding-left:4px;">
+        📋 計算結果
+      </div>
+      <div class="result-scenarios" id="m1-result-grid"></div>
+      <div class="warn-box" id="m1-warn">⚠️ ROA 或 Rebate 設定可能使成本結構無法獲利，請調整參數。</div>
+    </div>
+
+  </div><!-- /panel-0 -->
+
+
+  <!-- ==================== MODE 2 ==================== -->
+  <div class="panel" id="panel-1">
+
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot dot-yellow"></div> 可調整欄位（黃色）</div>
+      <div class="legend-item"><div class="legend-dot dot-blue"></div> ROA 目標值（藍色）</div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">🎯 目標利潤設定</div>
+      <div class="section-subtitle">選擇用「金額」或「利潤率」作為目標，我幫你回推最低廣告預算</div>
+
+      <!-- Toggle -->
+      <div class="target-group" style="margin-bottom:18px;">
+        <button class="target-btn active" id="m2-mode-amount" onclick="setM2Mode('amount')">💰 目標利潤金額</button>
+        <button class="target-btn" id="m2-mode-rate" onclick="setM2Mode('rate')">📈 目標利潤率</button>
+      </div>
+
+      <div class="field-grid">
+        <!-- 金額模式 -->
+        <div class="field yellow" id="m2-amount-wrap">
+          <label>目標淨利潤金額（元）</label>
+          <input type="number" id="m2-target-profit" value="50000" step="5000" oninput="calcMode2()">
+          <div class="formula-hint">希望最終落袋的利潤金額</div>
+        </div>
+        <!-- 利潤率模式 -->
+        <div class="field yellow" id="m2-rate-wrap" style="display:none;">
+          <label>目標利潤率（%）</label>
+          <input type="number" id="m2-target-rate" value="20" step="1" min="0" max="99" oninput="calcMode2()">
+          <div class="formula-hint">例如填 20 = 目標 20% 利潤率</div>
+        </div>
+        <div class="field yellow">
+          <label>廣編成本（元）</label>
+          <input type="number" id="m2-editorial" value="30000" step="1000" oninput="calcMode2()">
+        </div>
+        <div class="field yellow">
+          <label>PR 費用 / 其他激勵費用</label>
+          <input type="number" id="m2-pr" value="0" step="1000" oninput="calcMode2()">
+        </div>
+        <div class="field blue">
+          <label>ROA 目標值</label>
+          <input type="number" id="m2-roa" value="3.5" step="0.1" oninput="calcMode2()">
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">🏢 選擇計算的平台</div>
+      <div class="platform-row" id="m2-platforms"></div>
+      <button class="calc-btn" onclick="calcMode2()">立即計算</button>
+    </div>
+
+    <div id="mode2-results">
+      <div class="section-title" style="font-size:15px; font-weight:700; margin-bottom:4px; padding-left:4px;">
+        📋 計算結果
+      </div>
+      <div class="result-scenarios" id="m2-result-grid"></div>
+      <div class="warn-box" id="m2-warn">⚠️ 目標利潤過高，或 ROA / Rebate 設定無法支撐獲利，請調整參數。</div>
+    </div>
+
+  </div><!-- /panel-1 -->
+
+
+  <!-- ==================== MODE 3 ==================== -->
+  <div class="panel" id="panel-2">
+
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot dot-yellow"></div> 可調整欄位（黃色）</div>
+      <div class="legend-item"><div class="legend-dot dot-blue"></div> ROA 目標值（藍色）</div>
+      <div class="legend-item"><div class="legend-dot dot-green"></div> 利潤為正</div>
+      <div class="legend-item"><div class="legend-dot dot-red"></div> 利潤為負（虧損）</div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">⚙️ 輸入參數</div>
+      <div class="field-grid">
+        <div class="field yellow">
+          <label>廣告預算（元）</label>
+          <input type="number" id="m3-budget" value="100000" step="10000" oninput="calcMode3()">
+        </div>
+        <div class="field yellow">
+          <label>廣編成本（元）</label>
+          <input type="number" id="m3-editorial" value="30000" step="1000" oninput="calcMode3()">
+        </div>
+        <div class="field yellow">
+          <label>PR 費用 / 其他激勵費用</label>
+          <input type="number" id="m3-pr" value="0" step="1000" oninput="calcMode3()">
+        </div>
+        <div class="field blue">
+          <label>ROA 目標值</label>
+          <input type="number" id="m3-roa" value="3.5" step="0.1" oninput="calcMode3()">
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">🏢 平台結果</div>
+      <div class="platform-grid" id="m3-platform-grid">
+        <!-- generated by JS -->
+      </div>
+    </div>
+
+  </div><!-- /panel-2 -->
+
+</div><!-- /main -->
+
+<script>
+// ==================== DATA ====================
+const PLATFORMS = [
+  { id: 'p4a',    name: 'R平台（4A）',   rebate: 0.28, checked: true  },
+  { id: 'pdist',  name: 'R平台（經銷商）', rebate: 0.20, checked: true  },
+  { id: 'custom', name: '自訂平台',       rebate: 0.15, checked: false, editable: true },
+];
+
+let targetRate = 0;  // Mode 1 target profit rate
+
+// ==================== INIT ====================
+window.onload = () => {
+  renderPlatformChecks('m1-platforms', PLATFORMS, calcMode1);
+  renderPlatformChecks('m2-platforms', PLATFORMS, calcMode2);
+  renderPlatformCards('m3-platform-grid');
+  calcMode1();
+  calcMode3();
+};
+
+function renderPlatformChecks(containerId, platforms, callback) {
+  const container = document.getElementById(containerId);
+  container.innerHTML = '';
+  platforms.forEach(p => {
+    const label = document.createElement('label');
+    label.className = 'platform-check' + (p.checked ? ' checked' : '');
+    label.innerHTML = `
+      <input type="checkbox" ${p.checked ? 'checked' : ''} data-id="${p.id}" onchange="togglePlatform(this,'${containerId}');${callback.name}()">
+      ${p.name}
+      ${p.editable ? `<input type="number" value="${Math.round(p.rebate*100)}" min="0" max="99" step="1" style="width:50px;margin-left:6px;padding:2px 6px;border-radius:6px;border:1px solid #ccc;font-size:13px;" oninput="updateCustomRebate(this,'${containerId}');${callback.name}()" onclick="event.stopPropagation()"> %` : `（${Math.round(p.rebate*100)}%）`}
+    `;
+    container.appendChild(label);
+  });
+}
+
+function renderPlatformCards(containerId) {
+  const container = document.getElementById(containerId);
+  container.innerHTML = PLATFORMS.filter(p => p.checked).map(p => `
+    <div class="platform-card" id="card-${p.id}">
+      <div class="card-header">
+        <div class="platform-name">${p.name}</div>
+        <div class="rebate-badge">Rebate ${Math.round(p.rebate*100)}%</div>
+      </div>
+      <div id="card-body-${p.id}">—</div>
+    </div>
+  `).join('');
+}
+
+function togglePlatform(checkbox, containerId) {
+  const label = checkbox.parentElement;
+  label.classList.toggle('checked', checkbox.checked);
+  const p = PLATFORMS.find(x => x.id === checkbox.dataset.id);
+  if (p) p.checked = checkbox.checked;
+  if (containerId === 'm3-platform-grid') renderPlatformCards('m3-platform-grid');
+}
+
+function updateCustomRebate(input, containerId) {
+  const p = PLATFORMS.find(x => x.id === 'custom');
+  if (p) p.rebate = parseFloat(input.value) / 100 || 0;
+}
+
+// ==================== MODE 1 ====================
+function setTarget(btn, rate) {
+  document.querySelectorAll('#panel-0 .target-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const wrap = document.getElementById('custom-target-wrap');
+  if (rate === 'custom') {
+    wrap.classList.add('show');
+    const val = parseFloat(document.getElementById('custom-target-val').value) / 100 || 0;
+    targetRate = val;
+  } else {
+    wrap.classList.remove('show');
+    targetRate = rate;
+  }
+  calcMode1();
+}
+
+function calcMode1() {
+  if (document.querySelector('#panel-0 .target-btn.active')?.textContent.includes('自訂')) {
+    targetRate = parseFloat(document.getElementById('custom-target-val').value) / 100 || 0;
+  }
+
+  const H   = parseFloat(document.getElementById('m1-editorial').value) || 0;
+  const PR  = parseFloat(document.getElementById('m1-pr').value) || 0;
+  const ROA = parseFloat(document.getElementById('m1-roa').value) || 3.5;
+
+  const selected = PLATFORMS.filter(p => {
+    const cb = document.querySelector(`#m1-platforms [data-id="${p.id}"]`);
+    return cb && cb.checked;
+  });
+
+  if (selected.length === 0) return;
+
+  const grid = document.getElementById('m1-result-grid');
+  const warn = document.getElementById('m1-warn');
+  document.getElementById('mode1-results').style.display = 'block';
+
+  let hasWarn = false;
+  grid.innerHTML = '';
+
+  selected.forEach(p => {
+    const result = reverseCalcBudget(H, PR, ROA, p.rebate, targetRate);
+    if (!result.valid) { hasWarn = true; return; }
+
+    const B = result.budget;
+    const breakdown = forwardCalc(B, ROA, p.rebate, H, PR);
+
+    const rateColor = breakdown.profitRate >= 0.2 ? '#1b5e20' : breakdown.profitRate >= 0.1 ? '#e65100' : '#b71c1c';
+
+    grid.innerHTML += `
+      <div class="scenario-card custom" style="border-left-color: #1565c0;">
+        <div class="scenario-title">${p.name} — 目標 ${Math.round(targetRate*100)}% 利潤</div>
+        <div class="scenario-budget">${fmt(B)}</div>
+        <div class="scenario-platform">廣告預算（最低建議值）</div>
+        <div class="scenario-breakdown">
+          <div class="row"><span>Rebate%</span><span>${Math.round(p.rebate*100)}%</span></div>
+          <div class="row"><span>廣代費用</span><span>-${fmt(breakdown.agencyFee)}</span></div>
+          <div class="row"><span>媒體費用</span><span>-${fmt(breakdown.mediaFee)}</span></div>
+          <div class="row"><span>AC費用+帶寬</span><span>-${fmt(breakdown.ac)}</span></div>
+          <div class="row"><span>廣編成本</span><span>-${fmt(H)}</span></div>
+          <div class="row"><span>PR 費用</span><span>-${fmt(PR)}</span></div>
+          <div class="row"><span style="font-weight:700;color:#333;">最終淨利潤</span><span style="font-weight:800;color:${rateColor};">${fmt(breakdown.netProfit)}</span></div>
+          <div class="row"><span style="font-weight:700;color:#333;">利潤率</span><span style="font-weight:800;color:${rateColor};">${pct(breakdown.profitRate)}</span></div>
+        </div>
+      </div>
+    `;
+  });
+
+  warn.classList.toggle('show', hasWarn);
+}
+
+// ==================== MODE 2 ====================
+let m2Mode = 'amount'; // 'amount' | 'rate'
+
+function setM2Mode(mode) {
+  m2Mode = mode;
+  document.getElementById('m2-mode-amount').classList.toggle('active', mode === 'amount');
+  document.getElementById('m2-mode-rate').classList.toggle('active', mode === 'rate');
+  document.getElementById('m2-amount-wrap').style.display = mode === 'amount' ? '' : 'none';
+  document.getElementById('m2-rate-wrap').style.display   = mode === 'rate'   ? '' : 'none';
+  calcMode2();
+}
+
+function calcMode2() {
+  const H   = parseFloat(document.getElementById('m2-editorial').value) || 0;
+  const PR  = parseFloat(document.getElementById('m2-pr').value) || 0;
+  const ROA = parseFloat(document.getElementById('m2-roa').value) || 3.5;
+
+  const selected = PLATFORMS.filter(p => {
+    const cb = document.querySelector(`#m2-platforms [data-id="${p.id}"]`);
+    return cb && cb.checked;
+  });
+
+  if (selected.length === 0) return;
+
+  const grid = document.getElementById('m2-result-grid');
+  const warn = document.getElementById('m2-warn');
+  document.getElementById('mode2-results').style.display = 'block';
+
+  let hasWarn = false;
+  grid.innerHTML = '';
+
+  selected.forEach(p => {
+    const factor = 0.975 - p.rebate - 1.2 / ROA;
+    let B, targetLabel;
+
+    if (m2Mode === 'rate') {
+      // 目標利潤率模式：Budget = (H + PR) / (factor × 0.9 - targetRate)
+      const targetRate = (parseFloat(document.getElementById('m2-target-rate').value) || 0) / 100;
+      const denom = factor * 0.9 - targetRate;
+      if (denom <= 0) { hasWarn = true; return; }
+      B = (H + PR) / denom;
+      targetLabel = `目標利潤率 ${Math.round(targetRate*100)}%`;
+    } else {
+      // 目標金額模式：Budget = (targetProfit + H + PR) / (factor × 0.9)
+      const targetProfit = parseFloat(document.getElementById('m2-target-profit').value) || 0;
+      const denom = factor * 0.9;
+      if (denom <= 0) { hasWarn = true; return; }
+      B = (targetProfit + H + PR) / denom;
+      targetLabel = `目標利潤 ${fmt(targetProfit)} 元`;
+    }
+
+    if (B <= 0 || !isFinite(B)) { hasWarn = true; return; }
+
+    const breakdown = forwardCalc(B, ROA, p.rebate, H, PR);
+    const rateColor = breakdown.profitRate >= 0.2 ? '#1b5e20' : breakdown.profitRate >= 0.1 ? '#e65100' : '#b71c1c';
+
+    grid.innerHTML += `
+      <div class="scenario-card custom" style="border-left-color: #7b1fa2;">
+        <div class="scenario-title">${p.name} — ${targetLabel}</div>
+        <div class="scenario-budget">${fmt(B)}</div>
+        <div class="scenario-platform">最低廣告預算</div>
+        <div class="scenario-breakdown">
+          <div class="row"><span>Rebate%</span><span>${Math.round(p.rebate*100)}%</span></div>
+          <div class="row"><span>廣代費用</span><span>-${fmt(breakdown.agencyFee)}</span></div>
+          <div class="row"><span>媒體費用</span><span>-${fmt(breakdown.mediaFee)}</span></div>
+          <div class="row"><span>AC費用+帶寬</span><span>-${fmt(breakdown.ac)}</span></div>
+          <div class="row"><span>廣編成本</span><span>-${fmt(H)}</span></div>
+          <div class="row"><span>PR 費用</span><span>-${fmt(PR)}</span></div>
+          <div class="row"><span style="font-weight:700;color:#333;">最終淨利潤</span><span style="font-weight:800;color:${rateColor};">${fmt(breakdown.netProfit)}</span></div>
+          <div class="row"><span style="font-weight:700;color:#333;">利潤率</span><span style="font-weight:800;color:${rateColor};">${pct(breakdown.profitRate)}</span></div>
+        </div>
+      </div>
+    `;
+  });
+
+  warn.classList.toggle('show', hasWarn);
+}
+
+// ==================== MODE 3 ====================
+function calcMode3() {
+  const B   = parseFloat(document.getElementById('m3-budget').value) || 0;
+  const H   = parseFloat(document.getElementById('m3-editorial').value) || 0;
+  const PR  = parseFloat(document.getElementById('m3-pr').value) || 0;
+  const ROA = parseFloat(document.getElementById('m3-roa').value) || 3.5;
+
+  const container = document.getElementById('m3-platform-grid');
+  container.innerHTML = '';
+
+  PLATFORMS.filter(p => p.checked).forEach(p => {
+    const r = forwardCalc(B, ROA, p.rebate, H, PR);
+    const isPos = r.netProfit >= 0;
+    const rateColor = r.profitRate >= 0.2 ? '#1b5e20' : r.profitRate >= 0.1 ? '#e65100' : '#b71c1c';
+    const highlightClass = isPos ? (r.profitRate >= 0.2 ? 'positive' : 'warning') : 'negative';
+    const barColor = r.profitRate >= 0.2 ? '#2e7d32' : r.profitRate >= 0.1 ? '#f57c00' : '#c62828';
+    const barWidth = Math.max(0, Math.min(100, r.profitRate * 100 / 0.3 * 100)).toFixed(1);
+
+    container.innerHTML += `
+      <div class="platform-card">
+        <div class="card-header">
+          <div class="platform-name">${p.name}</div>
+          <div class="rebate-badge">Rebate ${Math.round(p.rebate*100)}%</div>
+        </div>
+        <div class="result-row"><span class="result-label">廣代費用</span><span class="result-value">-${fmt(r.agencyFee)}</span></div>
+        <div class="result-row"><span class="result-label">媒體費用</span><span class="result-value">-${fmt(r.mediaFee)}</span></div>
+        <div class="result-row"><span class="result-label">AC費用+帶寬</span><span class="result-value">-${fmt(r.ac)}</span></div>
+        <div class="result-row"><span class="result-label">廣編成本</span><span class="result-value">-${fmt(H)}</span></div>
+        <div class="result-row"><span class="result-label">PR 費用</span><span class="result-value">-${fmt(PR)}</span></div>
+        <div class="result-highlight ${highlightClass}">
+          <div class="main-label">最終淨利潤</div>
+          <div class="main-value">${isPos ? '' : '-'}${fmt(Math.abs(r.netProfit))}</div>
+          <div style="margin-top:6px;font-size:13px;font-weight:700;color:${rateColor};">利潤率：${pct(r.profitRate)}</div>
+          <div class="profit-rate-bar">
+            <div class="profit-rate-fill" style="width:${barWidth}%;background:${barColor};"></div>
+          </div>
+        </div>
+      </div>
+    `;
+  });
+}
+
+// ==================== CORE MATH ====================
+function forwardCalc(budget, roa, rebate, editorial, pr) {
+  const agencyFee = budget * rebate;
+  const mediaFee  = budget / roa;
+  const ac        = budget * 0.025 + mediaFee * 0.2;
+  const grossProfit = (budget - agencyFee - mediaFee - ac) * 0.9;
+  const boProfit  = grossProfit - editorial;
+  const netProfit = boProfit - pr;
+  const profitRate = netProfit / budget;
+  return { agencyFee, mediaFee, ac, boProfit, netProfit, profitRate };
+}
+
+function reverseCalcBudget(editorial, pr, roa, rebate, targetRate) {
+  // Budget = (H + PR) / [(0.975 - rebate - 1.2/ROA) × 0.9 - targetRate]
+  const factor = 0.975 - rebate - 1.2 / roa;
+  const denom  = factor * 0.9 - targetRate;
+  if (denom <= 0 || !isFinite(denom)) return { valid: false };
+  const budget = (editorial + pr) / denom;
+  if (budget <= 0 || !isFinite(budget)) return { valid: false };
+  return { valid: true, budget };
+}
+
+// ==================== UTILS ====================
+function fmt(n) {
+  return Math.round(n).toLocaleString('zh-TW');
+}
+function pct(n) {
+  return (n * 100).toFixed(2) + '%';
+}
+
+function switchTab(idx) {
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+  document.querySelectorAll('.panel').forEach((p, i) => p.classList.toggle('active', i === idx));
+  if (idx === 2) calcMode3();
+}
+</script>
+</body>
+</html>
